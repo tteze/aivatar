@@ -1,7 +1,26 @@
 # aivatar — POC d'avatar IA conversationnel (personnage 3D anime), 100 % open weights
 
 Un personnage 3D de style anime, dans le navigateur, avec qui on parle à voix haute. Les modèles tournent
-en local (GPU NVIDIA de **8 Go** suffisant), sans aucune API externe.
+en local (GPU NVIDIA de **8 Go** suffisant), sans aucune API externe. Pour un essai rapide sans GPU, le LLM peut
+être remplacé par une API (Claude, ou toute API compatible OpenAI) : voir « Essai rapide sans GPU ».
+
+[![Démo : Marc, mécanicien virtuel, répond à une question sur des freins qui grincent](docs/demo.jpg)](docs/demo.mp4)
+
+*Démo (14 s, avec le son) : [docs/demo.mp4](docs/demo.mp4). Essai sans GPU : voix Pocket TTS sur CPU, LLM Claude, question tapée au clavier.*
+
+## Comment fonctionne l'avatar (pas de modèle de génération vidéo)
+
+Le personnage n'est **pas une vidéo générée par une IA** : c'est un modèle 3D au format
+[VRM](https://vrm.dev/en/) (format ouvert d'avatar, basé sur glTF), affiché dans le navigateur avec three.js et
+[three-vrm](https://github.com/pixiv/three-vrm). Aucun GPU serveur n'est donc nécessaire pour l'image, et
+l'animation est instantanée.
+
+- **Bouche** : le serveur envoie l'audio avec l'horodatage de chaque mot. Le navigateur convertit le mot en cours
+  en formes de bouche françaises (`aa ee ih oh ou`, expressions standard de tout VRM), modulées par le volume du son.
+- **Vie** : clignements, respiration, petits mouvements de tête, regard vers la caméra, attitudes « écoute » et « réfléchit » selon l'état
+  de la conversation, tout est procédural, dans [web/avatar3d.js](web/avatar3d.js).
+- **Changer de personnage** : n'importe quel fichier `.vrm` (VRM 0.x ou 1.0) fonctionne, par exemple un personnage
+  créé gratuitement dans [VRoid Studio](https://vroid.com/en/studio) aux couleurs d'une marque. Voir « Personnaliser ».
 
 ```
 Navigateur ── micro (WebSocket) ──► avatar ──► stt  Kyutai STT 1B en/fr     GPU  transcription en continu + fin de phrase
@@ -68,10 +87,17 @@ Navigateur recommandé : Chrome ou Edge (WebGL requis).
 Animations et cadrage : [web/avatar3d.js](web/avatar3d.js). Dans la console du navigateur, l'objet `avatar` permet
 d'inspecter l'état (ex. `avatar.mouth`).
 
-## Tester le rendu de l'avatar sans GPU (avec un LLM en API : Claude, Grok...)
+## Essai rapide sans GPU (LLM en API : Claude, Grok...)
 
 Sur n'importe quelle machine (Linux/macOS, sans GPU) : voix réelle Pocket TTS sur le CPU, réponses d'un LLM
 distant (Claude, ou toute API compatible OpenAI), personnage 3D réel. Pas de micro (le STT Kyutai a besoin du GPU) : on écrit au clavier.
+Prérequis : [uv](https://docs.astral.sh/uv/getting-started/installation/) (Python est installé automatiquement) et une clé d'API.
+
+```bash
+git clone https://github.com/tteze/aivatar.git && cd aivatar
+cp .env.example .env        # puis renseigner LLM_API_KEY
+./scripts/dev-local.sh      # premier lancement : ~300 Mo de modèle TTS téléchargés
+```
 
 1. Dans `.env` (copier `.env.example`), pour **Claude** : `LLM_API_KEY=sk-ant-...` suffit (fournisseur détecté
    d'après la clé ; `LLM_MODEL` vide = `claude-opus-5-5`, ou `claude-haiku-5-5` pour répondre plus vite ;
