@@ -35,18 +35,42 @@ async def rechunk_to_words(deltas: AsyncIterator[str]) -> AsyncIterator[str]:
 
 
 class LLMClient:
-    def __init__(self, url: str = config.LLM_URL):
-        self.url = url.rstrip("/") + "/v1/chat/completions"
+    _resolved_model: str | None = None  # partagé entre sessions
+
+    def __init__(self, url: str = config.LLM_URL, api_key: str = config.LLM_API_KEY):
+        self.base = url.rstrip("/")
+        self.url = self.base + "/v1/chat/completions"
+        self.headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
         self._session: aiohttp.ClientSession | None = None
 
     async def _http(self) -> aiohttp.ClientSession:
         if self._session is None or self._session.closed:
-            self._session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120))
+            self._session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=120), headers=self.headers)
         return self._session
+
+    async def _model(self) -> str:
+        """Modèle à utiliser : LLM_MODEL, sinon (API distante) un modèle rapide parmi ceux de la clé."""
+        if config.LLM_MODEL:
+            return config.LLM_MODEL
+        if not self.headers:
+            return "local"  # llama.cpp sert un seul modèle, le nom est ignoré
+        if LLMClient._resolved_model is None:
+            http = await self._http()
+            async with http.get(self.base + "/v1/models") as resp:
+                resp.raise_for_status()
+                ids = [m["id"] for m in (await resp.json()).get("data", [])]
+            log.info("Modèles disponibles avec cette clé : %s", ", ".join(ids))
+            chat = [i for i in ids if not re.search(r"image|imagine|vision|embed|tts|voice|video", i)] or ids
+            fast = [i for i in chat if "fast" in i and "non-reasoning" in i] or [i for i in chat if "fast" in i] or chat
+            if not fast:
+                raise RuntimeError("Aucun modèle disponible : renseigner LLM_MODEL")
+            LLMClient._resolved_model = sorted(fast, reverse=True)[0]
+            log.info("Modèle choisi : %s (forcer avec LLM_MODEL=...)", LLMClient._resolved_model)
+        return LLMClient._resolved_model
 
     async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
         payload = {
-            "model": config.LLM_MODEL,
+            "model": await self._model(),
             "messages": messages,
             "stream": True,
             "temperature": config.LLM_TEMPERATURE,
@@ -54,7 +78,8 @@ class LLMClient:
         }
         http = await self._http()
         async with http.post(self.url, json=payload) as resp:
-            resp.raise_for_status()
+            if resp.status >= 400:
+                raise RuntimeError(f"LLM {resp.status} : {(await resp.text())[:300]}")
             async for line in resp.content:
                 line = line.strip()
                 if not line.startswith(b"data:"):

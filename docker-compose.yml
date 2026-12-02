@@ -90,7 +90,9 @@ services:
       - "8080:8080" # HTTP (micro autorisé seulement via http://localhost)
     environment:
       - STT_URL=ws://stt:8080
-      - LLM_URL=http://llm:8080
+      - LLM_URL=${LLM_URL:-http://llm:8080}
+      - LLM_API_KEY=${LLM_API_KEY:-}
+      - LLM_MODEL=${LLM_MODEL:-}
       - TTS_BACKEND=${TTS_BACKEND:-pocket}
       - POCKET_TTS_URL=http://tts:8000
       - POCKET_TTS_VOICE=${POCKET_TTS_VOICE:-}

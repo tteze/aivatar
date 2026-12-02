@@ -64,7 +64,7 @@ function render() {
 // ---------- bouche : mot en cours (texte du TTS) x volume du son ----------
 
 function updateMouth() {
-  const open = Math.min(1, Math.max(0, (level - 0.008) * 9));
+  const open = Math.min(0.8, Math.max(0, (level - 0.01) * 6));
   let viseme = "aa";
   for (const w of words) {
     const t0 = turnStart.get(w.turn);

@@ -6,6 +6,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _load_dotenv(path: Path) -> None:
+    """Lit ROOT/.env (hors Docker) sans écraser les variables déjà définies."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(ROOT / ".env")
+
+
 def _env(name: str, default: str) -> str:
     value = os.environ.get(name, "").strip()
     return value or default
@@ -27,8 +42,11 @@ MOCK = MOCK_STT or MOCK_LLM or MOCK_TTS
 
 STT_URL = _env("STT_URL", "ws://localhost:8090")
 TTS_URL = _env("TTS_URL", "ws://localhost:8089")
+# LLM : llama.cpp local par défaut ; ou toute API compatible OpenAI, ex. xAI Grok :
+#   LLM_URL=https://api.x.ai  LLM_API_KEY=xai-...  (LLM_MODEL vide = choix automatique d'un modèle rapide)
 LLM_URL = _env("LLM_URL", "http://localhost:8091")
-LLM_MODEL = _env("LLM_MODEL", "ministral")  # ignoré par llama.cpp (un seul modèle servi)
+LLM_API_KEY = _env("LLM_API_KEY", "")
+LLM_MODEL = _env("LLM_MODEL", "")  # ignoré par llama.cpp (un seul modèle servi)
 LLM_TEMPERATURE = float(_env("LLM_TEMPERATURE", "0.4"))
 LLM_MAX_TOKENS = int(_env("LLM_MAX_TOKENS", "300"))
 KYUTAI_API_KEY = _env("KYUTAI_API_KEY", "public_token")

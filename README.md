@@ -68,6 +68,24 @@ Navigateur recommandé : Chrome ou Edge (WebGL requis).
 Animations et cadrage : [web/avatar3d.js](web/avatar3d.js). Dans la console du navigateur, l'objet `avatar` permet
 d'inspecter l'état (ex. `avatar.mouth`).
 
+## Tester le rendu de l'avatar sans GPU (avec un LLM en API, ex. Grok)
+
+Sur n'importe quelle machine (Linux/macOS, sans GPU) : voix réelle Pocket TTS sur le CPU, réponses d'un LLM
+distant compatible OpenAI, personnage 3D réel. Pas de micro (le STT Kyutai a besoin du GPU) : on écrit au clavier.
+
+1. Dans `.env` (copier `.env.example`) :
+   ```
+   LLM_URL=https://api.x.ai
+   LLM_API_KEY=xai-...
+   ```
+   `LLM_MODEL` vide = choix automatique d'un modèle rapide parmi ceux de la clé (liste affichée au démarrage
+   de la première conversation) ; ou le forcer, ex. `LLM_MODEL=grok-...`.
+   Le texte des conversations est alors envoyé à xAI.
+2. `./scripts/dev-local.sh` puis ouvrir http://localhost:8080.
+
+Les mêmes variables fonctionnent dans `.env` sur le PC Windows avec `docker compose` (le LLM local démarre quand même
+mais n'est pas utilisé).
+
 ## Développer sans GPU (mode MOCK)
 
 ```bash
