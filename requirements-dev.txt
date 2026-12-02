@@ -1,0 +1,7 @@
+# Dépendances minimales pour lancer le mode MOCK (sans GPU ni modèles) : MOCK=1 python -m avatar.app
+aiohttp==3.10.11
+websockets==13.1
+msgpack==1.1.0
+numpy==1.26.4
+opencv-python-headless==4.10.0.84
+cryptography==43.0.3

@@ -1,0 +1,101 @@
+# POC avatar IA — 4 services sur un seul GPU NVIDIA (~20 Go de VRAM).
+#   stt    : Kyutai STT 1B en/fr        (moshi-server, Rust/candle)
+#   tts    : Kyutai TTS 1.6B en/fr      (moshi-server, module Python)
+#   llm    : Mistral Ministral 3 8B     (llama.cpp, API OpenAI)
+#   avatar : orchestrateur + MuseTalk 1.5 + interface web (https://<hôte>:8443)
+#
+# Premier lancement long : compilation de moshi-server (~10-20 min) et
+# téléchargement des modèles (~15 Go). Tout est mis en cache dans des volumes Docker.
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+services:
+  stt:
+    <<: *gpu
+    image: aivatar-moshi-server:latest
+    build: docker/moshi
+    command: ["worker", "--config", "configs/stt.toml"]
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+      - cargo-registry:/root/.cargo/registry
+      - stt-target:/app/target
+      - uv-cache:/root/.cache/uv
+
+  tts:
+    <<: *gpu
+    image: aivatar-moshi-server:latest
+    build: docker/moshi
+    command: ["worker", "--config", "configs/tts.toml"]
+    environment:
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - hf-cache:/root/.cache/huggingface
+      - cargo-registry:/root/.cargo/registry
+      - tts-target:/app/target
+      - uv-cache:/root/.cache/uv
+
+  llm:
+    <<: *gpu
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    command:
+      - "-hf"
+      - "${LLM_HF_REPO:-mistralai/Ministral-3-8B-Instruct-2512-GGUF:Q5_K_M}"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8080"
+      - "-ngl"
+      - "99"
+      - "-c"
+      - "${LLM_CONTEXT:-8192}"
+      - "--jinja"
+      - "--no-mmproj"
+    environment:
+      - LLAMA_CACHE=/models
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - llm-models:/models
+
+  avatar:
+    <<: *gpu
+    image: aivatar-avatar:latest
+    build:
+      context: .
+      dockerfile: docker/avatar/Dockerfile
+    depends_on: [stt, tts, llm]
+    ports:
+      - "8443:8443" # HTTPS (obligatoire pour le micro depuis une autre machine)
+      - "8080:8080" # HTTP (micro autorisé seulement via http://localhost)
+    environment:
+      - STT_URL=ws://stt:8080
+      - TTS_URL=ws://tts:8080
+      - LLM_URL=http://llm:8080
+      - TTS_VOICE=${TTS_VOICE:-unmute-prod-website/developpeuse-3.wav}
+      - AVATAR_VIDEO=${AVATAR_VIDEO:-}
+      - BARGE_IN=${BARGE_IN:-1}
+      - HF_TOKEN=${HF_TOKEN:-}
+    volumes:
+      - ./assets:/app/assets:ro
+      - ./persona.txt:/app/persona.txt:ro
+      - avatar-models:/opt/MuseTalk/models
+      - avatar-cache:/cache
+      - hf-cache:/root/.cache/huggingface
+
+volumes:
+  hf-cache:
+  cargo-registry:
+  stt-target:
+  tts-target:
+  uv-cache:
+  llm-models:
+  avatar-models:
+  avatar-cache:

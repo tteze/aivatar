@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+/certs/
+/cache/
+/models/
+/volumes/
+assets/*.mp4
+assets/*.mov
+assets/*.png
+assets/*.jpg
+!assets/.gitkeep

@@ -1,0 +1,7 @@
+.git
+.venv
+cache
+models
+volumes
+assets
+**/__pycache__

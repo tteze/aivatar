@@ -1,0 +1,19 @@
+# torch / torchvision fournis par l'image de base
+numpy==1.26.4
+diffusers==0.30.2
+transformers==4.39.2
+huggingface_hub==0.25.2
+accelerate==0.28.0
+opencv-python-headless==4.10.0.84
+librosa==0.10.2.post1
+soundfile==0.12.1
+scipy==1.13.1
+einops==0.8.1
+omegaconf==2.3.0
+face-alignment==1.4.1
+pillow==10.4.0
+# serveur
+aiohttp==3.10.11
+websockets==13.1
+msgpack==1.1.0
+cryptography==43.0.3

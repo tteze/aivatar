@@ -1,0 +1,5 @@
+# Les scripts sont exécutés dans des conteneurs Linux : forcer LF même sur un clone Windows.
+*.sh text eol=lf
+*.toml text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf

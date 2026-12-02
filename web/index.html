@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Avatar IA — POC</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <section class="stage">
+      <div class="video-wrap">
+        <canvas id="video" width="576" height="768"></canvas>
+        <div id="overlay">
+          <button id="start" class="primary">Démarrer la conversation</button>
+          <p class="hint">Autorisez le micro. Un casque évite que l'avatar s'entende lui-même.</p>
+        </div>
+        <div id="state" class="badge">hors ligne</div>
+      </div>
+      <div class="controls">
+        <button id="mic" disabled>Micro coupé</button>
+        <button id="stop" disabled>Interrompre</button>
+        <label class="toggle"><input type="checkbox" id="bargein" checked> Interruption à la voix</label>
+      </div>
+    </section>
+    <section class="side">
+      <h1>Conversation</h1>
+      <div id="log"></div>
+      <form id="textform">
+        <input id="text" type="text" placeholder="Écrire au lieu de parler…" autocomplete="off" disabled>
+        <button type="submit" disabled>Envoyer</button>
+      </form>
+      <div id="metrics">
+        <div><span>Réponse après fin de parole</span><b id="m-start">–</b></div>
+        <div><span>1er mot LLM</span><b id="m-llm">–</b></div>
+        <div><span>1er audio TTS</span><b id="m-tts">–</b></div>
+        <div><span>Tampon audio</span><b id="m-buf">–</b></div>
+      </div>
+    </section>
+  </main>
+  <script src="/static/app.js"></script>
+</body>
+</html>
