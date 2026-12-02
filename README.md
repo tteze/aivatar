@@ -16,8 +16,8 @@ clignements, respiration, regard, attitudes « écoute » / « réfléchit ».
 |---|---|---|---|
 | Speech-to-text | [`kyutai/stt-1b-en_fr`](https://huggingface.co/kyutai/stt-1b-en_fr) | GPU ~3 Go | CC-BY 4.0 |
 | LLM | [`mistralai/Ministral-3-3B-Instruct-2512-GGUF`](https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512-GGUF) (Q5_K_M) | GPU ~3 Go | Apache 2.0 |
-| Text-to-speech | [`kyutai/pocket-tts`](https://huggingface.co/kyutai/pocket-tts), voix FR « estelle » | CPU (2 cœurs) | CC-BY 4.0 |
-| Personnage | `VRM1_Constraint_Twist_Sample` (pixiv), voir [web/models/](web/models/README.md) | navigateur | VRM Public License 1.0 |
+| Text-to-speech | [`kyutai/pocket-tts`](https://huggingface.co/kyutai/pocket-tts), voix FR « charles » | CPU (2 cœurs) | CC-BY 4.0 |
+| Personnage | « Marc » = `Base_Male` (VRoid, pixiv), voir [web/models/](web/models/README.md) | navigateur | CC0 |
 
 Avec une carte plus grosse, on peut monter en gamme sans changer de code : Ministral 8B/14B, et Kyutai TTS 1.6B
 sur GPU (streaming mot à mot, meilleure voix). Voir « Personnaliser ».
@@ -61,7 +61,7 @@ Navigateur recommandé : Chrome ou Edge (WebGL requis).
 |---|---|
 | Personnage | Créer un personnage original dans [VRoid Studio](https://vroid.com/en/studio) (gratuit) et l'exporter en `.vrm`, ou en télécharger un sur [VRoid Hub](https://hub.vroid.com) dont la licence autorise l'usage comme avatar. Le déposer dans `assets/`, puis `AVATAR_MODEL=monperso.vrm` dans `.env`. Les VRM 0.x et 1.0 sont acceptés. |
 | Personnalité | Modifier `persona.txt` (prompt système), puis `docker compose restart avatar`. |
-| Voix | `POCKET_TTS_VOICE` dans `.env` : vide = « estelle » ; ou un fichier audio de quelques secondes (`hf://...` ou URL) pour cloner une voix (avec l'accord de la personne). |
+| Voix | `POCKET_TTS_VOICE` dans `.env` : vide = « charles » (autres voix FR : jean, paul, michael, estelle...) ; ou un fichier audio de quelques secondes (`hf://...` ou URL) pour cloner une voix (avec l'accord de la personne). |
 | LLM | `LLM_HF_REPO` dans `.env` (voir les tailles conseillées par quantité de VRAM dans `.env.example`). |
 | TTS sur GPU (≥ 16 Go) | `TTS_BACKEND=kyutai` dans `.env`, puis `docker compose --profile kyutai-tts up --build`. |
 

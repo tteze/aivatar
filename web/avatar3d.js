@@ -55,11 +55,18 @@ export class Avatar3D {
     return this.vrm.humanoid.getNormalizedBoneNode(name);
   }
 
+  /** Rotation d'un os, exprimée comme pour un VRM 1.0 (personnage face à +Z).
+   *  Les VRM 0.x sont tournés de 180° (rotateVRM0) : axes X et Z inversés. */
+  _rotate(bone, x, y, z) {
+    if (!bone) return;
+    const s = this.vrm.meta?.metaVersion === "0" ? -1 : 1;
+    bone.rotation.set(s * x, y, s * z);
+  }
+
   _restPose() {
     // Le VRM est livré en T-pose : on baisse les bras le long du corps.
     const set = (name, x, y, z) => {
-      const b = this._bone(name);
-      if (b) b.rotation.set(x, y, z);
+      this._rotate(this._bone(name), x, y, z);
     };
     set("leftUpperArm", 0, 0, -1.25);
     set("rightUpperArm", 0, 0, 1.25);
@@ -96,8 +103,8 @@ export class Avatar3D {
       // Respiration et léger balancement
       const spine = this._bone("spine");
       const chest = this._bone("chest") || this._bone("upperChest");
-      if (spine) spine.rotation.set(0.02 * Math.sin(t * 1.3), 0.03 * Math.sin(t * 0.37), 0.015 * Math.sin(t * 0.53));
-      if (chest) chest.rotation.x = 0.015 * Math.sin(t * 1.3 + 0.6);
+      this._rotate(spine, 0.02 * Math.sin(t * 1.3), 0.03 * Math.sin(t * 0.37), 0.015 * Math.sin(t * 0.53));
+      this._rotate(chest, 0.015 * Math.sin(t * 1.3 + 0.6), 0, 0);
 
       // Tête : écoute (penchée), réflexion (regard vers le haut), parole (petits hochements)
       const target = { x: 0, y: 0, z: 0 };
@@ -117,8 +124,8 @@ export class Avatar3D {
       const neck = this._bone("neck");
       const idleX = 0.02 * Math.sin(t * 0.8);
       const idleY = 0.04 * Math.sin(t * 0.45);
-      if (head) head.rotation.set(this.headPose.x + idleX, this.headPose.y + idleY, this.headPose.z);
-      if (neck) neck.rotation.set(0.5 * idleX, 0.5 * idleY, 0);
+      this._rotate(head, this.headPose.x + idleX, this.headPose.y + idleY, this.headPose.z);
+      this._rotate(neck, 0.5 * idleX, 0.5 * idleY, 0);
 
       // Clignements aléatoires
       if (em) {

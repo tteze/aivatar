@@ -59,7 +59,7 @@ KYUTAI_API_KEY = _env("KYUTAI_API_KEY", "public_token")
 #    ou "kyutai" (Kyutai TTS 1.6B sur GPU, streaming mot à mot, GPU >= 16 Go)
 TTS_BACKEND = _env("TTS_BACKEND", "pocket").lower()
 POCKET_TTS_URL = _env("POCKET_TTS_URL", "http://localhost:8000")
-POCKET_TTS_VOICE = _env("POCKET_TTS_VOICE", "")  # vide = voix FR par défaut (estelle)
+POCKET_TTS_VOICE = _env("POCKET_TTS_VOICE", "charles")  # voix masculine FR ; ex. estelle (féminine), jean, paul
 TTS_VOICE = _env("TTS_VOICE", "unmute-prod-website/developpeuse-3.wav")  # backend kyutai
 
 PERSONA_FILE = Path(_env("PERSONA_FILE", str(ROOT / "persona.txt")))
@@ -68,12 +68,12 @@ BARGE_IN = _bool("BARGE_IN", True)
 
 CACHE_DIR = Path(_env("CACHE_DIR", str(ROOT / "cache")))
 ASSETS_DIR = ROOT / "assets"
-# Personnage 3D (fichier .vrm déposé dans assets/). Vide = modèle d'exemple web/models/default.vrm.
+# Personnage 3D (fichier .vrm déposé dans assets/). Vide = web/models/marc.vrm (Marc, CC0).
 _model = _env("AVATAR_MODEL", "")
 if _model:
     AVATAR_MODEL = Path(_model) if os.path.isabs(_model) else ASSETS_DIR / _model
 else:
-    AVATAR_MODEL = ROOT / "web" / "models" / "default.vrm"
+    AVATAR_MODEL = ROOT / "web" / "models" / "marc.vrm"
 
 HTTP_PORT = int(_env("HTTP_PORT", "8080"))
 HTTPS_PORT = int(_env("HTTPS_PORT", "8443"))  # 0 pour désactiver

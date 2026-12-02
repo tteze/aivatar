@@ -144,7 +144,7 @@ class MockLLM:
     async def words(self, messages: list[dict]) -> AsyncIterator[str]:
         last = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         if len(messages) <= 2:
-            text = "Bonjour, je suis Léa, l'avatar de démonstration. Comment puis-je vous aider ?"
+            text = "Bonjour, je suis Marc, l'avatar de démonstration. Qu'est-ce qui vous amène ?"
         else:
             text = f"Vous avez dit : {last.strip()}. C'est noté, et ceci est une réponse de test."
         await asyncio.sleep(0.3)

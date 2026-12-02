@@ -97,7 +97,7 @@ services:
       - LLM_EFFORT=${LLM_EFFORT:-low}
       - TTS_BACKEND=${TTS_BACKEND:-pocket}
       - POCKET_TTS_URL=http://tts:8000
-      - POCKET_TTS_VOICE=${POCKET_TTS_VOICE:-}
+      - POCKET_TTS_VOICE=${POCKET_TTS_VOICE:-charles}
       - TTS_URL=ws://tts-kyutai:8080
       - TTS_VOICE=${TTS_VOICE:-unmute-prod-website/developpeuse-3.wav}
       - AVATAR_MODEL=${AVATAR_MODEL:-}
