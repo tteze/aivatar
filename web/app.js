@@ -1,8 +1,8 @@
-// Client : micro -> serveur (int16 24 kHz), paquets image+audio du serveur -> lecture synchronisée.
-"use strict";
+// Client : micro -> serveur (int16 24 kHz) ; audio de l'avatar -> lecture + animation du personnage 3D.
+import { Avatar3D, wordVisemes } from "./avatar3d.js";
 
 const $ = (id) => document.getElementById(id);
-const SPF = 960; // échantillons audio par image (40 ms à 24 kHz)
+const SR = 24000;
 const STATE_LABELS = {
   waiting: "à l'écoute",
   user_speaking: "vous parlez",
@@ -14,17 +14,17 @@ let ws = null;
 let playCtx = null;
 let micCtx = null;
 let player = null;
-let micStream = null;
 let micOn = false;
-let written = 0; // échantillons envoyés au lecteur
+let written = 0; // échantillons envoyés au lecteur (index absolu)
 let played = 0; // échantillons joués (rapporté par le lecteur)
-let frames = []; // { start, bitmap|null, pending: Promise }
-let current = null;
+let level = 0; // volume du son en cours de lecture
+const turnStart = new Map(); // tour -> index absolu de son 1er échantillon
+let words = []; // { turn, start, stop, visemes } (secondes dans l'audio du tour)
 let botMsg = null;
 let userMsg = null;
 
-const canvas = $("video");
-const ctx2d = canvas.getContext("2d");
+const avatar = new Avatar3D($("view"));
+window.avatar = avatar; // pratique pour déboguer depuis la console
 
 function addMsg(cls, text) {
   const el = document.createElement("div");
@@ -40,22 +40,66 @@ function setState(state) {
   badge.className = "badge " + state;
   badge.textContent = STATE_LABELS[state] || state;
   $("stop").disabled = !(state === "thinking" || state === "bot_speaking");
+  avatar.setState(state);
 }
+
+// ---------- chargement du personnage ----------
+
+async function loadModel() {
+  try {
+    await avatar.load("/model.vrm", (p) => ($("loading").textContent = `Chargement du personnage… ${Math.round(p * 100)} %`));
+    $("loading").remove();
+    $("start").disabled = false;
+  } catch (err) {
+    $("loading").textContent = "Impossible de charger le personnage : " + err.message;
+  }
+}
+
+function render() {
+  updateMouth();
+  avatar.update();
+  requestAnimationFrame(render);
+}
+
+// ---------- bouche : mot en cours (texte du TTS) x volume du son ----------
+
+function updateMouth() {
+  const open = Math.min(1, Math.max(0, (level - 0.008) * 9));
+  let viseme = "aa";
+  for (const w of words) {
+    const t0 = turnStart.get(w.turn);
+    if (t0 === undefined) continue;
+    const a = t0 + w.start * SR;
+    const b = t0 + Math.max(w.stop, w.start + 0.08) * SR;
+    if (played >= a && played < b) {
+      const i = Math.min(w.visemes.length - 1, Math.floor(((played - a) / (b - a)) * w.visemes.length));
+      viseme = w.visemes[i];
+      break;
+    }
+  }
+  // Oublier les mots déjà prononcés
+  words = words.filter((w) => {
+    const t0 = turnStart.get(w.turn);
+    return t0 === undefined || t0 + w.stop * SR > played - SR;
+  });
+  avatar.setMouth({ [viseme]: open });
+}
+
+// ---------- audio ----------
 
 async function start() {
   $("start").disabled = true;
-  playCtx = new AudioContext({ sampleRate: 24000 });
+  playCtx = new AudioContext({ sampleRate: SR });
   await playCtx.audioWorklet.addModule("/static/worklets.js");
   player = new AudioWorkletNode(playCtx, "avatar-player", { outputChannelCount: [1] });
   player.connect(playCtx.destination);
   player.port.onmessage = (e) => {
     played = e.data.played;
-    $("m-buf").textContent = Math.round((e.data.buffered / 24000) * 1000) + " ms";
+    level = e.data.level;
+    $("m-buf").textContent = Math.round((e.data.buffered / SR) * 1000) + " ms";
   };
-
   connect();
   $("overlay").classList.add("hidden");
-  requestAnimationFrame(draw);
   try {
     await startMic();
   } catch (err) {
@@ -64,17 +108,16 @@ async function start() {
 }
 
 async function startMic() {
-  micStream = await navigator.mediaDevices.getUserMedia({
+  const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
   });
   micCtx = new AudioContext();
   await micCtx.audioWorklet.addModule("/static/worklets.js");
-  const src = micCtx.createMediaStreamSource(micStream);
   const cap = new AudioWorkletNode(micCtx, "mic-capture");
   cap.port.onmessage = (e) => {
     if (micOn && ws && ws.readyState === WebSocket.OPEN) ws.send(e.data);
   };
-  src.connect(cap);
+  micCtx.createMediaStreamSource(stream).connect(cap);
   setMic(true);
   $("mic").disabled = false;
 }
@@ -91,7 +134,8 @@ function connect() {
   ws.binaryType = "arraybuffer";
   ws.onopen = () => addMsg("sys", "Connecté");
   ws.onclose = () => {
-    setState("hors ligne");
+    setState("waiting");
+    $("state").textContent = "hors ligne";
     addMsg("sys", "Déconnecté — rechargez la page pour recommencer.");
     $("text").disabled = true;
     document.querySelector("#textform button").disabled = true;
@@ -100,50 +144,15 @@ function connect() {
 }
 
 function onPacket(buf) {
+  // u8 type=2 | u8 flags | u16 | u32 tour | u32 position | audio int16
   const view = new DataView(buf);
-  if (view.getUint8(0) !== 1) return;
-  const audioLen = view.getUint32(8, true);
-  const pcm = buf.slice(12, 12 + audioLen);
-  const jpeg = new Blob([new Uint8Array(buf, 12 + audioLen)], { type: "image/jpeg" });
-  const frame = { start: written, bitmap: null, dropped: false };
-  createImageBitmap(jpeg).then((bmp) => {
-    if (frame.dropped) bmp.close();
-    else frame.bitmap = bmp;
-  });
-  frames.push(frame);
-  written += audioLen / 2;
+  if (view.getUint8(0) !== 2) return;
+  const turn = view.getUint32(4, true);
+  const offset = view.getUint32(8, true);
+  if (turn > 0) turnStart.set(turn, written - offset);
+  const pcm = buf.slice(12);
+  written += pcm.byteLength / 2;
   player.port.postMessage({ type: "pcm", data: pcm }, [pcm]);
-}
-
-function draw() {
-  // Image dont l'audio est en train d'être joué
-  let best = null;
-  while (frames.length && frames[0].start <= played) {
-    const f = frames.shift();
-    if (best) dropFrame(best);
-    best = f;
-  }
-  if (best && best.bitmap) {
-    if (canvas.width !== best.bitmap.width || canvas.height !== best.bitmap.height) {
-      canvas.width = best.bitmap.width;
-      canvas.height = best.bitmap.height;
-    }
-    ctx2d.drawImage(best.bitmap, 0, 0);
-    if (current && current !== best) dropFrame(current);
-    current = best;
-  } else if (best) {
-    // Pas encore décodée : on la garde pour le prochain affichage
-    frames.unshift(best);
-  }
-  requestAnimationFrame(draw);
-}
-
-function dropFrame(f) {
-  f.dropped = true;
-  if (f.bitmap) {
-    f.bitmap.close();
-    f.bitmap = null;
-  }
 }
 
 function onEvent(msg) {
@@ -174,12 +183,13 @@ function onEvent(msg) {
       botMsg.textContent = msg.text;
       $("log").scrollTop = $("log").scrollHeight;
       break;
+    case "word":
+      words.push({ turn: msg.turn, start: msg.start, stop: msg.stop, visemes: wordVisemes(msg.text) });
+      break;
     case "interrupted":
-      // Vider ce qui reste à jouer
       player.port.postMessage({ type: "flush" });
       played = written;
-      frames.forEach(dropFrame);
-      frames = [];
+      words = [];
       if (botMsg) botMsg.textContent += " —";
       botMsg = null;
       break;
@@ -207,3 +217,6 @@ $("textform").onsubmit = (e) => {
   ws.send(JSON.stringify({ type: "text", text }));
   $("text").value = "";
 };
+
+requestAnimationFrame(render);
+loadModel();

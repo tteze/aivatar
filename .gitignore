@@ -6,6 +6,7 @@ __pycache__/
 /cache/
 /models/
 /volumes/
+assets/*.vrm
 assets/*.mp4
 assets/*.mov
 assets/*.png

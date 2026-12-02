@@ -15,16 +15,15 @@ def _bool(name: str, default: bool) -> bool:
     return _env(name, "1" if default else "0").lower() in ("1", "true", "yes", "on")
 
 
-# MOCK=1 : STT/LLM/TTS/lip-sync factices, pour tester l'interface et l'orchestration sans GPU.
-# On peut aussi ne simuler que certaines briques : MOCK=lipsync ou MOCK=llm,tts
+# MOCK=1 : STT/LLM/TTS factices, pour tester l'interface et l'orchestration sans GPU.
+# On peut aussi ne simuler que certaines briques : MOCK=llm ou MOCK=llm,tts
 _mock = _env("MOCK", "0").lower()
 _MOCK_ALL = _mock in ("1", "true", "yes", "on", "all")
 _MOCK_SET = set() if _MOCK_ALL or _mock in ("0", "false", "no", "off") else {m.strip() for m in _mock.split(",")}
 MOCK_STT = _MOCK_ALL or "stt" in _MOCK_SET
 MOCK_LLM = _MOCK_ALL or "llm" in _MOCK_SET
 MOCK_TTS = _MOCK_ALL or "tts" in _MOCK_SET
-MOCK_LIPSYNC = _MOCK_ALL or "lipsync" in _MOCK_SET
-MOCK = MOCK_STT or MOCK_LLM or MOCK_TTS or MOCK_LIPSYNC
+MOCK = MOCK_STT or MOCK_LLM or MOCK_TTS
 
 STT_URL = _env("STT_URL", "ws://localhost:8090")
 TTS_URL = _env("TTS_URL", "ws://localhost:8089")
@@ -33,31 +32,32 @@ LLM_MODEL = _env("LLM_MODEL", "ministral")  # ignoré par llama.cpp (un seul mod
 LLM_TEMPERATURE = float(_env("LLM_TEMPERATURE", "0.4"))
 LLM_MAX_TOKENS = int(_env("LLM_MAX_TOKENS", "300"))
 KYUTAI_API_KEY = _env("KYUTAI_API_KEY", "public_token")
-TTS_VOICE = _env("TTS_VOICE", "unmute-prod-website/developpeuse-3.wav")
+# TTS : "pocket" (Kyutai Pocket TTS sur CPU, défaut, adapté aux GPU 8 Go)
+#    ou "kyutai" (Kyutai TTS 1.6B sur GPU, streaming mot à mot, GPU >= 16 Go)
+TTS_BACKEND = _env("TTS_BACKEND", "pocket").lower()
+POCKET_TTS_URL = _env("POCKET_TTS_URL", "http://localhost:8000")
+POCKET_TTS_VOICE = _env("POCKET_TTS_VOICE", "")  # vide = voix FR par défaut (estelle)
+TTS_VOICE = _env("TTS_VOICE", "unmute-prod-website/developpeuse-3.wav")  # backend kyutai
 
 PERSONA_FILE = Path(_env("PERSONA_FILE", str(ROOT / "persona.txt")))
 GREETING = _bool("GREETING", True)
 BARGE_IN = _bool("BARGE_IN", True)
 
-MUSETALK_DIR = Path(_env("MUSETALK_DIR", "/opt/MuseTalk"))
 CACHE_DIR = Path(_env("CACHE_DIR", str(ROOT / "cache")))
 ASSETS_DIR = ROOT / "assets"
-_avatar = _env("AVATAR_VIDEO", "")
-if _avatar:
-    AVATAR_VIDEO = Path(_avatar) if os.path.isabs(_avatar) else ASSETS_DIR / _avatar
+# Personnage 3D (fichier .vrm déposé dans assets/). Vide = modèle d'exemple web/models/default.vrm.
+_model = _env("AVATAR_MODEL", "")
+if _model:
+    AVATAR_MODEL = Path(_model) if os.path.isabs(_model) else ASSETS_DIR / _model
 else:
-    AVATAR_VIDEO = MUSETALK_DIR / "data" / "video" / "yongen.mp4"
+    AVATAR_MODEL = ROOT / "web" / "models" / "default.vrm"
 
 HTTP_PORT = int(_env("HTTP_PORT", "8080"))
 HTTPS_PORT = int(_env("HTTPS_PORT", "8443"))  # 0 pour désactiver
-JPEG_QUALITY = int(_env("JPEG_QUALITY", "80"))
-# Nombre d'images générées d'avance avant de démarrer la lecture d'une réponse.
-PREBUFFER_FRAMES = int(_env("PREBUFFER_FRAMES", "6"))
-# Taille des lots MuseTalk (en images de 40 ms).
-LIPSYNC_CHUNK_FRAMES = int(_env("LIPSYNC_CHUNK_FRAMES", "12"))
+# Nombre de paquets de 40 ms mis en tampon avant de démarrer la lecture d'une réponse.
+PREBUFFER_PACKETS = int(_env("PREBUFFER_PACKETS", "4"))
 
 # Constantes audio/vidéo
 SAMPLE_RATE = 24000  # Kyutai STT/TTS travaillent en 24 kHz
 STT_FRAME = 1920  # 80 ms
-FPS = 25
-SAMPLES_PER_VIDEO_FRAME = SAMPLE_RATE // FPS  # 960 = 40 ms
+SAMPLES_PER_PACKET = 960  # 40 ms

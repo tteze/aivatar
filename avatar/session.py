@@ -18,11 +18,10 @@ import numpy as np
 from aiohttp import web
 
 from . import config
-from .av import AVClock, SpeechStreamer
-from .lipsync import LipSyncEngine
+from .av import AudioClock, SpeechStreamer
 from .llm_client import LLMClient, MockLLM
 from .stt_client import FRAME_TIME_SEC, MockSTT, STTClient
-from .tts_client import MockTTS, TTSClient
+from .tts_client import MockTTS, PocketTTSClient, TTSAudio, TTSClient, TTSWord
 
 log = logging.getLogger(__name__)
 
@@ -33,13 +32,12 @@ INTERRUPTION_CHAR = "—"
 
 
 class Session:
-    def __init__(self, ws: web.WebSocketResponse, engine: LipSyncEngine):
+    def __init__(self, ws: web.WebSocketResponse):
         self.ws = ws
-        self.engine = engine
         self._send_lock = asyncio.Lock()
         self.stt = MockSTT() if config.MOCK_STT else STTClient()
         self.llm = MockLLM() if config.MOCK_LLM else LLMClient()
-        self.clock = AVClock(engine, self._send_bytes, self._on_speech_end, self._on_speech_start)
+        self.clock = AudioClock(self._send_bytes, self._on_speech_start, self._on_speech_end)
         self.persona = config.PERSONA_FILE.read_text(encoding="utf-8").strip()
         self.history: list[dict[str, str]] = []
         self.state = "waiting"
@@ -189,19 +187,28 @@ class Session:
         messages = self._messages()
         self.history.append({"role": "assistant", "content": ""})
         reply = self.history[-1]
-        tts = MockTTS() if config.MOCK_TTS else TTSClient()
-        streamer = SpeechStreamer(self.engine, self.clock, turn)
-        stream_task = asyncio.create_task(streamer.run())
+        if config.MOCK_TTS:
+            tts = MockTTS()
+        elif config.TTS_BACKEND == "kyutai":
+            tts = TTSClient()
+        else:
+            tts = PocketTTSClient()
+        streamer = SpeechStreamer(self.clock, turn)
 
         async def pump_audio() -> None:
             first = True
-            async for pcm in tts.audio():
-                if first:
-                    self.timings["tts_first_audio"] = time.time()
-                    first = False
-                streamer.feed(pcm)
+            async for ev in tts.events():
+                if isinstance(ev, TTSAudio):
+                    if first:
+                        self.timings["tts_first_audio"] = time.time()
+                        first = False
+                    streamer.feed(ev.pcm)
+                elif isinstance(ev, TTSWord):
+                    # Horodatage du mot dans l'audio du tour : le navigateur en déduit la forme de la bouche.
+                    await self.emit("word", turn=turn, text=ev.text, start=ev.start, stop=ev.stop)
             streamer.finish()
 
+        audio_task: asyncio.Task | None = None
         try:
             await tts.start()
             audio_task = asyncio.create_task(pump_audio())
@@ -215,20 +222,19 @@ class Session:
                 await self.emit("bot_text", text=reply["content"].strip())
             await tts.send_eos()
             await audio_task
-            await stream_task
             # La fin de la parole est signalée par l'horloge (EndOfSpeech) -> _on_speech_end
             ref = self.timings.get("end_of_speech", t_start)
             lat = {k: round((v - ref) * 1000) for k, v in self.timings.items() if v >= ref}
-            if streamer.first_frame_time:
-                lat["first_frame_ready"] = round((streamer.first_frame_time - ref) * 1000)
             log.info("Tour %d — latences (ms depuis fin de parole) : %s", turn, lat)
             await self.emit("latency", values=lat)
         except asyncio.CancelledError:
-            stream_task.cancel()
+            if audio_task:
+                audio_task.cancel()
             raise
         except Exception as e:
             log.exception("Erreur pendant la réponse")
-            stream_task.cancel()
+            if audio_task:
+                audio_task.cancel()
             await self.emit("error", message=f"{type(e).__name__}: {e}")
             if self.turn == turn:
                 self.clock.clear()

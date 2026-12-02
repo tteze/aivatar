@@ -47,6 +47,8 @@ class AvatarPlayer extends AudioWorkletProcessor {
     this.startThreshold = 2880; // 120 ms de tampon avant de démarrer
     this.maxBuffered = 12000; // au-delà de 500 ms, on rattrape le retard
     this.lastReport = 0;
+    this.sumSq = 0; // énergie du son joué depuis le dernier rapport (pour ouvrir la bouche)
+    this.count = 0;
     this.port.onmessage = (e) => {
       const msg = e.data;
       if (msg.type === "pcm") {
@@ -66,16 +68,24 @@ class AvatarPlayer extends AudioWorkletProcessor {
     if (!this.started && avail >= this.startThreshold) this.started = true;
     if (this.started) {
       const n = Math.min(out.length, avail);
-      for (let i = 0; i < n; i++) out[i] = this.buf[(this.read + i) % this.buf.length];
+      for (let i = 0; i < n; i++) {
+        const v = this.buf[(this.read + i) % this.buf.length];
+        out[i] = v;
+        this.sumSq += v * v;
+      }
       for (let i = n; i < out.length; i++) out[i] = 0;
       this.read += n;
       if (n < out.length) this.started = false; // sous-alimentation : on re-remplit le tampon
     } else {
       out.fill(0);
     }
-    if (currentTime - this.lastReport > 0.01) {
+    this.count += out.length;
+    if (currentTime - this.lastReport > 0.016) {
       this.lastReport = currentTime;
-      this.port.postMessage({ played: this.read, buffered: this.write - this.read });
+      const level = Math.sqrt(this.sumSq / Math.max(1, this.count));
+      this.sumSq = 0;
+      this.count = 0;
+      this.port.postMessage({ played: this.read, buffered: this.write - this.read, level });
     }
     return true;
   }
