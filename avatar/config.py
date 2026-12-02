@@ -49,6 +49,11 @@ LLM_API_KEY = _env("LLM_API_KEY", "")
 LLM_MODEL = _env("LLM_MODEL", "")  # ignoré par llama.cpp (un seul modèle servi)
 LLM_TEMPERATURE = float(_env("LLM_TEMPERATURE", "0.4"))
 LLM_MAX_TOKENS = int(_env("LLM_MAX_TOKENS", "300"))
+# Fournisseur : "openai" (llama.cpp local ou API compatible) ou "anthropic" (Claude).
+# Vide = automatique : "anthropic" si la clé est une clé Anthropic (sk-ant-...).
+LLM_PROVIDER = (_env("LLM_PROVIDER", "") or ("anthropic" if LLM_API_KEY.startswith("sk-ant-") else "openai")).lower()
+# Claude : niveau de réflexion (low = réponse plus rapide, adapté à l'oral)
+LLM_EFFORT = _env("LLM_EFFORT", "low")
 KYUTAI_API_KEY = _env("KYUTAI_API_KEY", "public_token")
 # TTS : "pocket" (Kyutai Pocket TTS sur CPU, défaut, adapté aux GPU 8 Go)
 #    ou "kyutai" (Kyutai TTS 1.6B sur GPU, streaming mot à mot, GPU >= 16 Go)

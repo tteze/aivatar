@@ -1,4 +1,4 @@
-"""Client LLM (API OpenAI-compatible de llama.cpp) en streaming, découpé en mots pour le TTS."""
+"""Clients LLM en streaming (API OpenAI-compatible de llama.cpp, ou Claude), découpés en mots pour le TTS."""
 
 from __future__ import annotations
 
@@ -101,6 +101,41 @@ class LLMClient:
     async def close(self) -> None:
         if self._session is not None:
             await self._session.close()
+
+
+class AnthropicLLMClient:
+    """Claude (API Anthropic) via le SDK officiel. Le texte des conversations est envoyé à Anthropic."""
+
+    DEFAULT_MODEL = "claude-opus-5-5"
+
+    def __init__(self, api_key: str = config.LLM_API_KEY):
+        from anthropic import AsyncAnthropic  # importé ici : inutile en mode 100 % local
+
+        self.client = AsyncAnthropic(api_key=api_key or None)
+        self.model = config.LLM_MODEL or self.DEFAULT_MODEL
+
+    async def stream(self, messages: list[dict]) -> AsyncIterator[str]:
+        system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+        turns = [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] != "system"]
+        if not turns or turns[0]["role"] != "user":
+            turns.insert(0, {"role": "user", "content": "Bonjour !"})
+        async with self.client.messages.stream(
+            model=self.model,
+            system=system,
+            messages=turns,
+            # La réflexion (toujours active sur les modèles récents) compte dans max_tokens.
+            max_tokens=max(config.LLM_MAX_TOKENS, 4000),
+            output_config={"effort": config.LLM_EFFORT},
+        ) as stream:
+            async for text in stream.text_stream:
+                yield text
+
+    async def words(self, messages: list[dict]) -> AsyncIterator[str]:
+        async for word in rechunk_to_words(self.stream(messages)):
+            yield word
+
+    async def close(self) -> None:
+        await self.client.close()
 
 
 class MockLLM:

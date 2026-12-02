@@ -93,6 +93,8 @@ services:
       - LLM_URL=${LLM_URL:-http://llm:8080}
       - LLM_API_KEY=${LLM_API_KEY:-}
       - LLM_MODEL=${LLM_MODEL:-}
+      - LLM_PROVIDER=${LLM_PROVIDER:-}
+      - LLM_EFFORT=${LLM_EFFORT:-low}
       - TTS_BACKEND=${TTS_BACKEND:-pocket}
       - POCKET_TTS_URL=http://tts:8000
       - POCKET_TTS_VOICE=${POCKET_TTS_VOICE:-}

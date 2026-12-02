@@ -19,7 +19,7 @@ from aiohttp import web
 
 from . import config
 from .av import AudioClock, SpeechStreamer
-from .llm_client import LLMClient, MockLLM
+from .llm_client import AnthropicLLMClient, LLMClient, MockLLM
 from .stt_client import FRAME_TIME_SEC, MockSTT, STTClient
 from .tts_client import MockTTS, PocketTTSClient, TTSAudio, TTSClient, TTSWord
 
@@ -36,7 +36,11 @@ class Session:
         self.ws = ws
         self._send_lock = asyncio.Lock()
         self.stt = MockSTT() if config.MOCK_STT else STTClient()
-        self.llm = MockLLM() if config.MOCK_LLM else LLMClient()
+        self.llm = (
+            MockLLM() if config.MOCK_LLM
+            else AnthropicLLMClient() if config.LLM_PROVIDER == "anthropic"
+            else LLMClient()
+        )
         self.clock = AudioClock(self._send_bytes, self._on_speech_start, self._on_speech_end)
         self.persona = config.PERSONA_FILE.read_text(encoding="utf-8").strip()
         self.history: list[dict[str, str]] = []

@@ -68,12 +68,15 @@ Navigateur recommandé : Chrome ou Edge (WebGL requis).
 Animations et cadrage : [web/avatar3d.js](web/avatar3d.js). Dans la console du navigateur, l'objet `avatar` permet
 d'inspecter l'état (ex. `avatar.mouth`).
 
-## Tester le rendu de l'avatar sans GPU (avec un LLM en API, ex. Grok)
+## Tester le rendu de l'avatar sans GPU (avec un LLM en API : Claude, Grok...)
 
 Sur n'importe quelle machine (Linux/macOS, sans GPU) : voix réelle Pocket TTS sur le CPU, réponses d'un LLM
-distant compatible OpenAI, personnage 3D réel. Pas de micro (le STT Kyutai a besoin du GPU) : on écrit au clavier.
+distant (Claude, ou toute API compatible OpenAI), personnage 3D réel. Pas de micro (le STT Kyutai a besoin du GPU) : on écrit au clavier.
 
-1. Dans `.env` (copier `.env.example`) :
+1. Dans `.env` (copier `.env.example`), pour **Claude** : `LLM_API_KEY=sk-ant-...` suffit (fournisseur détecté
+   d'après la clé ; `LLM_MODEL` vide = `claude-opus-5-5`, ou `claude-haiku-5-5` pour répondre plus vite ;
+   `LLM_EFFORT=low` par défaut). Le texte des conversations est alors envoyé à Anthropic.
+   Pour une API compatible OpenAI, ex. **Grok** :
    ```
    LLM_URL=https://api.x.ai
    LLM_API_KEY=xai-...
